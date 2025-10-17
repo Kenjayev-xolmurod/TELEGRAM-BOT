@@ -1,59 +1,110 @@
 import asyncio
 import logging
+from typing import Union
 
-from aiogram import Bot, dispatcher, F, Dispatcher
-from aiogram.filters import CommandStart, Command
-from aiogram.types import Message
-from pyexpat.errors import messages
-
-from config import TOKEN
-
-bot = Bot(token=TOKEN)
-dp = Dispatcher()
-
-@dp.message (CommandStart())
-async def cmd_start(message: Message):
-    await message. answer('Asallomu aleykum\nBotga xush kelibsz ')
-
-@dp.message(Command('xolmurod qanday'))#/xolmurodqanday
-async def cmd_salom(messagge: Message):
-    await messagge.reply('Xolmurod yaxshi oziz qandaysz ?')
-
-@dp.message(Command('isming'))#/xolmurodqanday
-async def cmd_salom(messagge: Message):
-    await messagge.reply('Mening ismim bot')
-
-@dp.message(Command('seni kim yaratgan?'))#/xolmurodqanday
-async def cmd_salom(messagge: Message):
-    await messagge.reply('Meni KENJAYEV XOLMUROD YARATGAN ')
-
-@dp.message(Command('qalesan'))#/xolmurodqanday
-async def cmd_salom(messagge: Message):
-    await messagge.reply(' yaxshi oziz qandaysz ?')
-
-import asyncio
 from aiogram import Bot, Dispatcher
-from aiogram.filters import CommandStart
-from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.filters import CommandStart, Command
+from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
+from aiogram.exceptions import TelegramAPIError
 
 from config import TOKEN
 
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+# Initialize bot and dispatcher
 bot = Bot(token=TOKEN)
 dp = Dispatcher()
-
-
 
 @dp.message(CommandStart())
 async def cmd_start(message: Message):
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Salomlashish", callback_data="salom")],
-        [InlineKeyboardButton(text="!Xolmurod haqida", callback_data="xolmurod")],
-        [InlineKeyboardButton(text=" ?Yordam", callback_data="yordam")]
-    ])
-    await message.answer("Assalomu alaykum!\nKerakli bo‘limni tanlang ", reply_markup=keyboard)
+    """Handle /start command with inline keyboard"""
+    try:
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="Salomlashish", callback_data="salom")],
+            [InlineKeyboardButton(text="Xolmurod haqida", callback_data="xolmurod")],
+            [InlineKeyboardButton(text="Yordam", callback_data="yordam")]
+        ])
+        await message.answer(
+            "Assalomu alaykum!\nKerakli bo'limni tanlang", 
+            reply_markup=keyboard
+        )
+    except TelegramAPIError as e:
+        logger.error(f"Error sending start message: {e}")
+        await message.answer("Xatolik yuz berdi. Iltimos, qaytadan urinib ko'ring.")
+
+@dp.message(Command('xolmurod_qanday'))
+async def cmd_xolmurod_qanday(message: Message):
+    """Handle /xolmurod_qanday command"""
+    try:
+        await message.reply('Xolmurod yaxshi, oziz qandaysz?')
+    except TelegramAPIError as e:
+        logger.error(f"Error in xolmurod_qanday handler: {e}")
+
+@dp.message(Command('isming'))
+async def cmd_isming(message: Message):
+    """Handle /isming command"""
+    try:
+        await message.reply('Mening ismim bot')
+    except TelegramAPIError as e:
+        logger.error(f"Error in isming handler: {e}")
+
+@dp.message(Command('seni_kim_yaratgan'))
+async def cmd_yaratgan(message: Message):
+    """Handle /seni_kim_yaratgan command"""
+    try:
+        await message.reply('Meni KENJAYEV XOLMUROD YARATGAN')
+    except TelegramAPIError as e:
+        logger.error(f"Error in yaratgan handler: {e}")
+
+@dp.message(Command('qalesan'))
+async def cmd_qalesan(message: Message):
+    """Handle /qalesan command"""
+    try:
+        await message.reply('Yaxshi, oziz qandaysz?')
+    except TelegramAPIError as e:
+        logger.error(f"Error in qalesan handler: {e}")
+
+@dp.callback_query()
+async def handle_callback(callback: CallbackQuery):
+    """Handle inline keyboard callbacks"""
+    try:
+        if callback.data == "salom":
+            await callback.message.edit_text("Salom! Qanday yordam bera olaman?")
+        elif callback.data == "xolmurod":
+            await callback.message.edit_text(
+                "Xolmurod haqida:\n"
+                "• Bot yaratuvchisi\n"
+                "• Dasturchi\n"
+                "• Telegram botlar yaratishda tajribali"
+            )
+        elif callback.data == "yordam":
+            await callback.message.edit_text(
+                "Yordam:\n"
+                "• /start - Botni qayta ishga tushirish\n"
+                "• /xolmurod_qanday - Xolmurod haqida so'rosh\n"
+                "• /isming - Bot ismini bilish\n"
+                "• /seni_kim_yaratgan - Yaratuvchi haqida\n"
+                "• /qalesan - Holatni so'rosh"
+            )
+        await callback.answer()
+    except TelegramAPIError as e:
+        logger.error(f"Error handling callback: {e}")
+        await callback.answer("Xatolik yuz berdi!")
 
 async def main():
-    await dp.start_polling(bot)
+    """Main function to start the bot"""
+    try:
+        logger.info("Starting bot...")
+        await dp.start_polling(bot)
+    except Exception as e:
+        logger.error(f"Error starting bot: {e}")
+    finally:
+        await bot.session.close()
 
 if __name__ == "__main__":
     asyncio.run(main())
